@@ -1,0 +1,25 @@
+---
+title: "VIOLETA MENDOZA Y PERLA 17"
+author: "VM"
+date: "2026-12-01"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r}
+# 1. Abrir la base de datos
+tienda <- readxl::read_excel("Jugueteria.xlsx", sheet = "Inventario")
+
+# 2. Elegir las tres medidas de cada juguete
+medidas <- tienda[c("Vendidas", "Existencia", "Pendientes")]
+
+# 3. Aplicar el ACP y obtener un puntaje por juguete
+acp <- prcomp(medidas, scale. = TRUE)
+puntaje <- acp$x[, 1] * sign(acp$rotation["Pendientes", 1])
+
+# 4. Mostrar los dos primeros modelos con sus datos
+orden <- order(puntaje, decreasing = TRUE)
+tienda[orden[1:2], c("Juguete", "Vendidas", "Existencia", "Pendientes")]
+```
+
