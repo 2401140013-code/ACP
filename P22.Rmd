@@ -1,0 +1,24 @@
+---
+title: "VIOLETA Y PERLA 22"
+author: "VP"
+date: "2026-12-01"
+output: html_document
+---
+
+```{r}
+# Leer los folios del Excel
+datos <- readxl::read_excel("Folios_papeleria_10000.xlsx", sheet = "Folios")
+folios <- datos$Folio
+
+# ¿Cuáles folios se repiten?
+folios[duplicated(folios)]
+
+# ¿Cuántos folios distintos se repiten?
+length(unique(folios[duplicated(folios)]))
+
+# ¿Cuántos folios diferentes hay?
+length(unique(folios))
+
+
+```
+
