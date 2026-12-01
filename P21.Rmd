@@ -1,0 +1,17 @@
+---
+title: "VIOLETA Y PERLA 21"
+author: "VP"
+date: "2026-12-01"
+output: html_document
+---
+
+```{r}
+# ¿Cuáles folios se repiten?
+folios[duplicated(folios)]
+
+# ¿Cuántos folios diferentes hay?
+length(unique(folios))
+
+
+```
+
