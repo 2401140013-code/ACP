@@ -1,0 +1,20 @@
+---
+title: "VIOLETA Y PERLITA P24"
+author: "VP"
+date: "2026-12-04"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r}
+#Numero de alumnos que asistieron cada día
+asistencia<-c(Lunes = 28, Martes= NA, Miercoles= 0, Jueves = 30, Viernes =NA)
+
+#¿Qué dias faltó la asistencia?
+names(asistencia)[is.na(asistencia)]
+
+#¿Cuántos dias están'
+sum(is.na(asistencia))
+```
+
