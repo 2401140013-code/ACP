@@ -1,0 +1,1625 @@
+---
+title: "INFORME FIANCIERO 2025"
+author: "CASA COMETA"
+date: "2026-12-04"
+output:
+  pdf_document: default
+  html_document: default
+---
+```{r setup, include=FALSE}
+
+# ============================================================
+# 1. CONFIGURACIÓN E IMPORTACIÓN
+# ============================================================
+
+paquetes <- c(
+  "readxl",
+  "ggplot2",
+  "dplyr",
+  "knitr",
+  "scales",
+  "tidyr"
+)
+
+faltantes <- paquetes[
+  !paquetes %in% rownames(installed.packages())
+]
+
+if(length(faltantes) > 0){
+  install.packages(
+    faltantes,
+    repos = "https://cloud.r-project.org"
+  )
+}
+
+invisible(
+  lapply(paquetes, library, character.only = TRUE)
+)
+
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center",
+  fig.width = 7,
+  fig.height = 4,
+  out.width = "95%",
+  dpi = 300
+)
+
+# IMPORTAR BASE DE DATOS
+
+empresa <- read_excel(
+  "Casa_Cometa_Ventas_Hidalgo (1).xlsm",
+  sheet = "Ventas"
+)
+
+# VALIDAR INFORMACIÓN
+
+if(nrow(empresa) == 0){
+  stop("La base de datos está vacía.")
+}
+
+columnas <- c(
+  "Fecha", "Folio", "Sucursal", "Ventas", "Costos",
+  "Gastos", "Municipio", "Canal",
+  "Tipo_cliente", "Forma_pago", "Producto",
+  "Categoria", "Unidades", "Utilidad",
+  "Mes", "Trimestre"
+)
+
+if(!all(columnas %in% names(empresa))){
+  stop("Faltan columnas necesarias en la base de datos.")
+}
+
+# ============================================================
+# 2. INDICADORES GENERALES
+# ============================================================
+
+ventas_totales <- sum(empresa$Ventas, na.rm = TRUE)
+costos_totales <- sum(empresa$Costos, na.rm = TRUE)
+gastos_totales <- sum(empresa$Gastos, na.rm = TRUE)
+utilidad_total <- sum(empresa$Utilidad, na.rm = TRUE)
+
+unidades_totales <- sum(empresa$Unidades, na.rm = TRUE)
+
+margen <- utilidad_total / ventas_totales * 100
+
+promedio_venta <- mean(empresa$Ventas, na.rm = TRUE)
+
+registros <- nrow(empresa)
+
+total_sucursales <- length(unique(empresa$Sucursal))
+total_municipios <- length(unique(empresa$Municipio))
+total_productos <- length(unique(empresa$Producto))
+total_categorias <- length(unique(empresa$Categoria))
+
+# FORMATO MONETARIO
+
+dinero <- function(x){
+  scales::dollar(
+    x,
+    prefix = "$",
+    big.mark = ",",
+    accuracy = 0.01
+  )
+}
+
+# COLORES DEL INFORME
+
+azul <- "#264653"
+azul_claro <- "#457B9D"
+verde <- "#2A9D8F"
+naranja <- "#E9A03B"
+rojo <- "#E76F51"
+morado <- "#8064A2"
+
+# TEMA GENERAL DE GRÁFICAS
+
+tema <- theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = azul,
+      size = 15
+    ),
+    plot.subtitle = element_text(
+      color = "gray40"
+    ),
+    axis.title = element_text(
+      face = "bold"
+    ),
+    panel.grid.minor = element_blank(),
+    legend.position = "bottom"
+  )
+
+# ============================================================
+# 3. ANÁLISIS POR SUCURSAL
+# ============================================================
+
+ventas_sucursal <- aggregate(
+  cbind(Ventas, Costos, Gastos, Utilidad, Unidades) ~ Sucursal,
+  empresa,
+  sum
+)
+
+ventas_sucursal$Margen <- (
+  ventas_sucursal$Utilidad /
+  ventas_sucursal$Ventas
+) * 100
+
+ventas_sucursal$Participacion <- (
+  ventas_sucursal$Ventas /
+  ventas_totales
+) * 100
+
+ventas_sucursal <- ventas_sucursal[
+  order(-ventas_sucursal$Ventas),
+]
+
+# ============================================================
+# 4. ANÁLISIS DE PRODUCTOS
+# ============================================================
+
+productos <- aggregate(
+  cbind(Unidades, Ventas, Utilidad) ~ Producto,
+  empresa,
+  sum
+)
+
+productos <- productos[
+  order(-productos$Unidades),
+]
+
+# ============================================================
+# 5. ANÁLISIS POR CATEGORÍA
+# ============================================================
+
+categorias <- aggregate(
+  cbind(Unidades, Ventas, Utilidad) ~ Categoria,
+  empresa,
+  sum
+)
+
+categorias <- categorias[
+  order(-categorias$Ventas),
+]
+
+# ============================================================
+# 6. ANÁLISIS MENSUAL
+# ============================================================
+
+mensual <- aggregate(
+  cbind(Ventas, Costos, Gastos, Utilidad) ~ Mes,
+  empresa,
+  sum
+)
+
+mensual <- mensual[order(mensual$Mes), ]
+
+nombres_meses <- c(
+  "Enero", "Febrero", "Marzo", "Abril",
+  "Mayo", "Junio", "Julio", "Agosto",
+  "Septiembre", "Octubre", "Noviembre", "Diciembre"
+)
+
+mensual$Nombre_mes <- factor(
+  nombres_meses[mensual$Mes],
+  levels = nombres_meses
+)
+
+promedio_mensual_ventas <- mean(
+  mensual$Ventas,
+  na.rm = TRUE
+)
+
+tres_meses_mayores <- mensual[
+  order(-mensual$Ventas),
+]
+
+tres_meses_mayores <- head(
+  tres_meses_mayores,
+  3
+)
+
+# TABLA DE UTILIDAD MENSUAL ORDENADA DE MAYOR A MENOR
+
+utilidad_mensual_ordenada <- mensual[
+  order(-mensual$Utilidad),
+  c("Nombre_mes", "Utilidad")
+]
+
+# ============================================================
+# 7. ANÁLISIS TRIMESTRAL
+# ============================================================
+
+trimestral <- aggregate(
+  cbind(Ventas, Costos, Gastos, Utilidad) ~ Trimestre,
+  empresa,
+  sum
+)
+
+trimestral <- trimestral[
+  order(trimestral$Trimestre),
+]
+
+# ============================================================
+# 8. ANÁLISIS DE CANALES
+# ============================================================
+
+canales <- aggregate(
+  cbind(Ventas, Utilidad, Unidades) ~ Canal,
+  empresa,
+  sum
+)
+
+canales <- canales[
+  order(-canales$Ventas),
+]
+
+# ============================================================
+# 9. ANÁLISIS DE CLIENTES
+# ============================================================
+
+clientes <- aggregate(
+  cbind(Ventas, Utilidad) ~ Tipo_cliente,
+  empresa,
+  sum
+)
+
+clientes <- clientes[
+  order(-clientes$Ventas),
+]
+
+# ============================================================
+# 10. FORMAS DE PAGO
+# ============================================================
+
+pagos <- aggregate(
+  Ventas ~ Forma_pago,
+  empresa,
+  sum
+)
+
+pagos <- pagos[
+  order(-pagos$Ventas),
+]
+
+# PORCENTAJES DE VENTAS POR FORMA DE PAGO
+
+pagos$Porcentaje <- (
+  pagos$Ventas / sum(pagos$Ventas, na.rm = TRUE)
+) * 100
+
+# ============================================================
+# 11. ANÁLISIS DE MUNICIPIOS
+# ============================================================
+
+municipios <- aggregate(
+  cbind(Ventas, Utilidad) ~ Municipio,
+  empresa,
+  sum
+)
+
+municipios <- municipios[
+  order(-municipios$Ventas),
+]
+
+# ============================================================
+# 12. CONTROL Y VALIDACIÓN DE FOLIOS
+# ============================================================
+
+folios <- empresa$Folio
+
+folios_repetidos <- folios[
+  duplicated(folios) & !is.na(folios)
+]
+
+folios_diferentes <- unique(
+  folios[!is.na(folios)]
+)
+
+total_folios <- sum(!is.na(folios))
+
+total_folios_diferentes <- length(folios_diferentes)
+
+total_folios_duplicados <- length(unique(folios_repetidos))
+
+folios_faltantes <- sum(is.na(folios))
+
+tabla_folios_repetidos <- as.data.frame(
+  table(folios[!is.na(folios)])
+)
+
+names(tabla_folios_repetidos) <- c(
+  "Folio",
+  "Numero_de_apariciones"
+)
+
+tabla_folios_repetidos <- tabla_folios_repetidos[
+  tabla_folios_repetidos$Numero_de_apariciones > 1,
+]
+
+# ============================================================
+# 13. RESULTADOS PRINCIPALES
+# ============================================================
+
+sucursal_mayor <- ventas_sucursal[
+  which.max(ventas_sucursal$Ventas), ]
+
+sucursal_menor <- ventas_sucursal[
+  which.min(ventas_sucursal$Ventas), ]
+
+producto_mayor <- productos[
+  which.max(productos$Unidades), ]
+
+producto_menor <- productos[
+  which.min(productos$Unidades), ]
+
+mes_mayor <- mensual[
+  which.max(mensual$Ventas), ]
+
+mes_menor <- mensual[
+  which.min(mensual$Ventas), ]
+
+canal_mayor <- canales[
+  which.max(canales$Ventas), ]
+
+categoria_mayor <- categorias[
+  which.max(categorias$Ventas), ]
+
+municipio_mayor <- municipios[
+  which.max(municipios$Ventas), ]
+
+venta_maxima <- max(empresa$Ventas, na.rm = TRUE)
+venta_minima <- min(empresa$Ventas, na.rm = TRUE)
+
+# ============================================================
+# 14. ANÁLISIS ADICIONALES DE VENTAS, GANANCIAS Y GASTOS
+# ============================================================
+
+productos_unidades <- aggregate(
+  Unidades ~ Producto,
+  empresa,
+  sum,
+  na.rm = TRUE
+)
+
+producto_mas_vendido <- productos_unidades[
+  which.max(productos_unidades$Unidades), ]
+
+producto_menos_vendido <- productos_unidades[
+  which.min(productos_unidades$Unidades), ]
+
+venta_maxima <- max(empresa$Ventas, na.rm = TRUE)
+venta_minima <- min(empresa$Ventas, na.rm = TRUE)
+ventas_totales <- sum(empresa$Ventas, na.rm = TRUE)
+
+ganancia_total <- sum(empresa$Utilidad, na.rm = TRUE)
+ganancia_maxima <- max(empresa$Utilidad, na.rm = TRUE)
+ganancia_minima <- min(empresa$Utilidad, na.rm = TRUE)
+
+ventas_por_sucursal <- aggregate(
+  Ventas ~ Sucursal,
+  empresa,
+  sum,
+  na.rm = TRUE
+)
+
+ganancias_por_sucursal <- aggregate(
+  Utilidad ~ Sucursal,
+  empresa,
+  sum,
+  na.rm = TRUE
+)
+
+ventas_por_canal <- as.data.frame(table(empresa$Canal))
+names(ventas_por_canal) <- c("Canal", "Registros")
+
+total_ventas_canal <- aggregate(
+  Ventas ~ Canal,
+  empresa,
+  sum,
+  na.rm = TRUE
+)
+
+formas_pago <- as.data.frame(
+  sort(table(empresa$Forma_pago), decreasing = TRUE)
+)
+
+names(formas_pago) <- c("Forma_pago", "Frecuencia")
+
+ventas_por_pago <- aggregate(
+  Ventas ~ Forma_pago,
+  empresa,
+  sum,
+  na.rm = TRUE
+)
+
+categorias_registros <- as.data.frame(
+  sort(table(empresa$Categoria), decreasing = TRUE)
+)
+
+names(categorias_registros) <- c("Categoria", "Registros")
+
+gastos_totales <- sum(empresa$Gastos, na.rm = TRUE)
+gasto_maximo <- max(empresa$Gastos, na.rm = TRUE)
+gasto_minimo <- min(empresa$Gastos, na.rm = TRUE)
+
+gastos_por_sucursal <- aggregate(
+  Gastos ~ Sucursal,
+  empresa,
+  sum,
+  na.rm = TRUE
+)
+
+gastos_productos <- aggregate(
+  Gastos ~ Producto,
+  empresa,
+  sum,
+  na.rm = TRUE
+)
+
+gastos_productos <- gastos_productos[
+  order(-gastos_productos$Gastos),
+]
+
+```
+
+# CASA COMETA
+
+## Presentación ejecutiva
+
+El presente informe tiene como finalidad analizar el comportamiento comercial y financiero de Casa Cometa durante el ejercicio 2025.
+
+Mediante el análisis de las ventas por sucursal, productos, categorías, canales comerciales y municipios, se busca identificar los principales resultados de la empresa y generar información útil para la toma de decisiones.
+
+**Objetivo:** evaluar el desempeño de las operaciones comerciales y financieras de Casa Cometa mediante indicadores, tablas comparativas y gráficas estadísticas.
+
+# 1. RESUMEN EJECUTIVO
+
+## 1.1 Indicadores principales
+
+```{r}
+
+indicadores <- data.frame(
+  Indicador = c(
+    "Ventas totales",
+    "Costos totales",
+    "Gastos totales",
+    "Utilidad total",
+    "Margen de utilidad",
+    "Unidades vendidas",
+    "Promedio de venta",
+    "Número de operaciones"
+  ),
+
+  Resultado = c(
+    dinero(ventas_totales),
+    dinero(costos_totales),
+    dinero(gastos_totales),
+    dinero(utilidad_total),
+    paste0(round(margen, 2), "%"),
+    format(unidades_totales, big.mark = ","),
+    dinero(promedio_venta),
+    registros
+  )
+)
+
+knitr::kable(
+  indicadores,
+  caption = "Indicadores generales de Casa Cometa"
+)
+
+```
+
+## 1.2 Datos generales
+
+```{r}
+
+general <- data.frame(
+  Concepto = c(
+    "Sucursales",
+    "Municipios",
+    "Productos",
+    "Categorías",
+    "Periodo analizado"
+  ),
+
+  Resultado = c(
+    total_sucursales,
+    total_municipios,
+    total_productos,
+    total_categorias,
+    "Enero - Diciembre 2025"
+  )
+)
+
+knitr::kable(
+  general,
+  caption = "Características de la base de datos"
+)
+
+```
+
+## 1.3 Distribución de resultados financieros
+
+```{r}
+
+finanzas <- data.frame(
+  Concepto = c("Costos", "Gastos", "Utilidad"),
+  Importe = c(
+    costos_totales,
+    gastos_totales,
+    utilidad_total
+  )
+)
+
+finanzas$Porcentaje <- (
+  finanzas$Importe / ventas_totales
+) * 100
+
+ggplot(
+  finanzas,
+  aes(x = Concepto, y = Importe, fill = Concepto)
+) +
+  geom_col(width = 0.65) +
+  geom_text(
+    aes(
+      label = paste0(
+        dinero(Importe),
+        "\n",
+        round(Porcentaje, 1),
+        "%"
+      )
+    ),
+    vjust = -0.5,
+    size = 3.5
+  ) +
+  scale_fill_manual(
+    values = c(
+      "Costos" = rojo,
+      "Gastos" = naranja,
+      "Utilidad" = verde
+    )
+  ) +
+  scale_y_continuous(
+    labels = scales::label_dollar(),
+    expand = expansion(mult = c(0.05, 0.30))
+  ) +
+  coord_cartesian(clip = "off") +
+  labs(
+    title = "Distribución financiera de Casa Cometa",
+    x = "Concepto",
+    y = "Importe"
+  ) +
+  tema +
+  theme(
+    legend.position = "none",
+    plot.margin = margin(t = 20, r = 20, b = 10, l = 20)
+  )
+
+```
+
+# 2. ANÁLISIS DE VENTAS POR SUCURSAL
+
+## 2.1 Tabla comparativa
+
+```{r}
+
+tabla_sucursales <- ventas_sucursal
+
+tabla_sucursales$Ventas <- dinero(tabla_sucursales$Ventas)
+tabla_sucursales$Costos <- dinero(tabla_sucursales$Costos)
+tabla_sucursales$Gastos <- dinero(tabla_sucursales$Gastos)
+tabla_sucursales$Utilidad <- dinero(tabla_sucursales$Utilidad)
+
+tabla_sucursales$Margen <- paste0(
+  round(ventas_sucursal$Margen, 2), "%"
+)
+
+tabla_sucursales$Participacion <- paste0(
+  round(ventas_sucursal$Participacion, 2), "%"
+)
+
+knitr::kable(
+  tabla_sucursales,
+  caption = "Desempeño financiero por sucursal"
+)
+
+```
+
+## 2.2 Gráfica de ventas por sucursal
+
+```{r}
+
+ggplot(
+  ventas_sucursal,
+  aes(
+    x = reorder(Sucursal, Ventas),
+    y = Ventas
+  )
+) +
+  geom_col(fill = azul_claro, width = 0.65) +
+  geom_text(
+    aes(label = dinero(Ventas)),
+    hjust = -0.1,
+    size = 3.3
+  ) +
+  coord_flip() +
+  scale_y_continuous(
+    labels = scales::label_dollar(),
+    expand = expansion(mult = c(0, 0.2))
+  ) +
+  labs(
+    title = "Ventas totales por sucursal",
+    x = "Sucursal",
+    y = "Ventas"
+  ) +
+  tema
+
+```
+
+## 2.3 Participación de las sucursales
+
+```{r}
+
+ggplot(
+  ventas_sucursal,
+  aes(
+    x = "",
+    y = Ventas,
+    fill = Sucursal
+  )
+) +
+  geom_col(width = 1, color = "white") +
+  coord_polar(theta = "y") +
+  geom_text(
+    aes(
+      label = paste0(round(Participacion, 1), "%")
+    ),
+    position = position_stack(vjust = 0.5),
+    size = 3.5,
+    color = "white"
+  ) +
+  labs(
+    title = "Participación de ventas por sucursal",
+    fill = "Sucursal"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = azul,
+      size = 15,
+      hjust = 0.5
+    ),
+    legend.position = "right"
+  )
+
+```
+
+## 2.4 Resultados principales de sucursales
+
+- Sucursal con mayores ventas: **`r sucursal_mayor$Sucursal`**.
+- Ventas de la sucursal líder: **`r dinero(sucursal_mayor$Ventas)`**.
+- Sucursal con menores ventas: **`r sucursal_menor$Sucursal`**.
+- Ventas de la sucursal con menor resultado: **`r dinero(sucursal_menor$Ventas)`**.
+
+# 3. ANÁLISIS DE PRODUCTOS
+
+## 3.1 Tabla de productos
+
+```{r}
+
+tabla_productos <- productos
+
+tabla_productos$Ventas <- dinero(tabla_productos$Ventas)
+tabla_productos$Utilidad <- dinero(tabla_productos$Utilidad)
+
+knitr::kable(
+  tabla_productos,
+  caption = "Resultados comerciales por producto"
+)
+
+```
+
+## 3.2 Diez productos más vendidos
+
+```{r}
+
+top_productos <- head(productos, 10)
+
+ggplot(
+  top_productos,
+  aes(
+    x = reorder(Producto, Unidades),
+    y = Unidades
+  )
+) +
+  geom_col(fill = verde, width = 0.65) +
+  coord_flip() +
+  labs(
+    title = "Los 10 productos más vendidos",
+    x = "Producto",
+    y = "Unidades"
+  ) +
+  tema
+
+```
+
+## 3.3 Productos con mayores ventas monetarias
+
+```{r}
+
+top_ventas <- productos[
+  order(-productos$Ventas), ]
+
+top_ventas <- head(top_ventas, 10)
+
+ggplot(
+  top_ventas,
+  aes(
+    x = reorder(Producto, Ventas),
+    y = Ventas
+  )
+) +
+  geom_col(fill = morado) +
+  coord_flip() +
+  scale_y_continuous(
+    labels = scales::label_dollar()
+  ) +
+  labs(
+    title = "Productos con mayores ingresos",
+    x = "Producto",
+    y = "Ventas"
+  ) +
+  tema
+
+```
+
+## 3.4 Identificación de productos
+
+- Producto más vendido: **`r producto_mayor$Producto`**.
+- Unidades vendidas: **`r producto_mayor$Unidades`**.
+- Producto menos vendido: **`r producto_menor$Producto`**.
+- Unidades vendidas: **`r producto_menor$Unidades`**.
+
+# 4. ANÁLISIS POR CATEGORÍA
+
+## 4.1 Tabla comparativa
+
+```{r}
+
+tabla_categorias <- categorias
+
+tabla_categorias$Ventas <- dinero(tabla_categorias$Ventas)
+tabla_categorias$Utilidad <- dinero(tabla_categorias$Utilidad)
+
+knitr::kable(
+  tabla_categorias,
+  caption = "Desempeño comercial por categoría"
+)
+
+```
+
+## 4.2 Gráfica de ventas por categoría
+
+```{r}
+
+ggplot(
+  categorias,
+  aes(
+    x = reorder(Categoria, Ventas),
+    y = Ventas
+  )
+) +
+  geom_col(fill = naranja) +
+  coord_flip() +
+  scale_y_continuous(
+    labels = scales::label_dollar()
+  ) +
+  labs(
+    title = "Ventas por categoría",
+    x = "Categoría",
+    y = "Ventas"
+  ) +
+  tema
+
+```
+
+# 5. ANÁLISIS MENSUAL
+
+## 5.1 Tabla de resultados mensuales
+
+```{r}
+
+tabla_mensual <- mensual[
+  order(-mensual$Ventas),
+  c("Nombre_mes", "Ventas", "Costos", "Gastos", "Utilidad")
+]
+
+tabla_mensual$Ventas <- dinero(tabla_mensual$Ventas)
+tabla_mensual$Costos <- dinero(tabla_mensual$Costos)
+tabla_mensual$Gastos <- dinero(tabla_mensual$Gastos)
+tabla_mensual$Utilidad <- dinero(tabla_mensual$Utilidad)
+
+knitr::kable(
+  tabla_mensual,
+  caption = "Resultados financieros mensuales ordenados de mayor a menor"
+)
+
+```
+
+## 5.2 Evolución mensual de ventas
+
+```{r}
+
+ggplot(
+  mensual,
+  aes(
+    x = Nombre_mes,
+    y = Ventas,
+    group = 1
+  )
+) +
+  geom_line(
+    color = azul_claro,
+    linewidth = 1.2
+  ) +
+  geom_point(
+    color = verde,
+    size = 3
+  ) +
+  scale_y_continuous(
+    labels = scales::label_dollar()
+  ) +
+  labs(
+    title = "Evolución mensual de ventas",
+    x = "Mes",
+    y = "Ventas"
+  ) +
+  tema +
+  theme(
+    axis.text.x = element_text(
+      angle = 45,
+      hjust = 1
+    )
+  )
+
+```
+
+## 5.3 Evolución mensual de utilidad
+
+```{r}
+
+ggplot(
+  mensual,
+  aes(
+    x = Nombre_mes,
+    y = Utilidad,
+    group = 1
+  )
+) +
+  geom_line(
+    color = morado,
+    linewidth = 1.2
+  ) +
+  geom_point(
+    color = naranja,
+    size = 3
+  ) +
+  scale_y_continuous(
+    labels = scales::label_dollar()
+  ) +
+  labs(
+    title = "Evolución mensual de utilidad",
+    x = "Mes",
+    y = "Utilidad"
+  ) +
+  tema +
+  theme(
+    axis.text.x = element_text(
+      angle = 45,
+      hjust = 1
+    )
+  )
+
+```
+
+## 5.4 Tabla de evolución mensual de utilidad ordenada de mayor a menor
+
+```{r}
+
+tabla_utilidad_mensual <- utilidad_mensual_ordenada
+
+tabla_utilidad_mensual$Utilidad <- dinero(
+  tabla_utilidad_mensual$Utilidad
+)
+
+knitr::kable(
+  tabla_utilidad_mensual,
+  caption = "Evolución mensual de utilidad ordenada de mayor a menor"
+)
+
+```
+
+## 5.5 Promedio mensual de ventas
+
+```{r}
+
+tabla_promedio_mensual <- data.frame(
+  Indicador = "Promedio mensual de ventas",
+  Resultado = dinero(promedio_mensual_ventas)
+)
+
+knitr::kable(
+  tabla_promedio_mensual,
+  caption = "Promedio de ventas mensuales de Casa Cometa"
+)
+
+```
+
+## 5.6 Tres meses con mayores ventas
+
+```{r}
+
+tabla_tres_meses <- tres_meses_mayores[
+  ,
+  c("Nombre_mes", "Ventas")
+]
+
+tabla_tres_meses$Ventas <- dinero(
+  tres_meses_mayores$Ventas
+)
+
+knitr::kable(
+  tabla_tres_meses,
+  caption = "Los tres meses con mayores ventas"
+)
+
+```
+
+## 5.7 Identificación de meses
+
+- Mes con mayores ventas: **`r nombres_meses[mes_mayor$Mes]`**.
+- Importe: **`r dinero(mes_mayor$Ventas)`**.
+- Mes con menores ventas: **`r nombres_meses[mes_menor$Mes]`**.
+- Importe: **`r dinero(mes_menor$Ventas)`**.
+
+# 6. ANÁLISIS TRIMESTRAL
+
+## 6.1 Tabla de resultados
+
+```{r}
+
+tabla_trimestral <- trimestral
+
+tabla_trimestral$Ventas <- dinero(trimestral$Ventas)
+tabla_trimestral$Costos <- dinero(trimestral$Costos)
+tabla_trimestral$Gastos <- dinero(trimestral$Gastos)
+tabla_trimestral$Utilidad <- dinero(trimestral$Utilidad)
+
+knitr::kable(
+  tabla_trimestral,
+  caption = "Resultados financieros trimestrales"
+)
+
+```
+
+## 6.2 Comparación trimestral
+
+```{r}
+
+ggplot(
+  trimestral,
+  aes(
+    x = factor(Trimestre),
+    y = Ventas
+  )
+) +
+  geom_col(fill = azul_claro, width = 0.6) +
+  geom_text(
+    aes(label = dinero(Ventas)),
+    vjust = -0.5,
+    size = 3
+  ) +
+  scale_y_continuous(
+    labels = scales::label_dollar()
+  ) +
+  labs(
+    title = "Ventas por trimestre",
+    x = "Trimestre",
+    y = "Ventas"
+  ) +
+  tema
+
+```
+
+# 7. ANÁLISIS DE CANALES DE VENTA
+
+## 7.1 Tabla de resultados
+
+```{r}
+
+tabla_canales <- canales
+
+tabla_canales$Ventas <- dinero(canales$Ventas)
+tabla_canales$Utilidad <- dinero(canales$Utilidad)
+
+knitr::kable(
+  tabla_canales,
+  caption = "Resultados por canal comercial"
+)
+
+```
+
+## 7.2 Gráfica de canales
+
+```{r}
+
+ggplot(
+  canales,
+  aes(
+    x = reorder(Canal, Ventas),
+    y = Ventas
+  )
+) +
+  geom_col(fill = morado) +
+  coord_flip() +
+  scale_y_continuous(
+    labels = scales::label_dollar()
+  ) +
+  labs(
+    title = "Ventas por canal comercial",
+    x = "Canal",
+    y = "Ventas"
+  ) +
+  tema
+
+```
+
+# 8. ANÁLISIS DE CLIENTES
+
+## 8.1 Tabla por tipo de cliente
+
+```{r}
+
+tabla_clientes <- clientes
+
+tabla_clientes$Ventas <- dinero(clientes$Ventas)
+tabla_clientes$Utilidad <- dinero(clientes$Utilidad)
+
+knitr::kable(
+  tabla_clientes,
+  caption = "Ventas por tipo de cliente"
+)
+
+```
+
+## 8.2 Gráfica de clientes
+
+```{r}
+
+ggplot(
+  clientes,
+  aes(
+    x = Tipo_cliente,
+    y = Ventas,
+    fill = Tipo_cliente
+  )
+) +
+  geom_col(width = 0.6) +
+  scale_fill_brewer(palette = "Set2") +
+  scale_y_continuous(
+    labels = scales::label_dollar()
+  ) +
+  labs(
+    title = "Comportamiento de ventas por cliente",
+    x = "Tipo de cliente",
+    y = "Ventas"
+  ) +
+  tema +
+  theme(legend.position = "none")
+
+```
+
+# 9. ANÁLISIS DE FORMAS DE PAGO
+
+## 9.1 Tabla de resultados
+
+```{r}
+
+tabla_pagos <- pagos
+
+tabla_pagos$Ventas <- dinero(pagos$Ventas)
+tabla_pagos$Porcentaje <- paste0(
+  round(pagos$Porcentaje, 2),
+  "%"
+)
+
+knitr::kable(
+  tabla_pagos,
+  caption = "Ventas según forma de pago y porcentaje de participación"
+)
+
+```
+
+## 9.2 Gráfica de distribución de ventas por forma de pago
+
+```{r}
+
+ggplot(
+  pagos,
+  aes(
+    x = "",
+    y = Ventas,
+    fill = Forma_pago
+  )
+) +
+  geom_col(
+    width = 1,
+    color = "white"
+  ) +
+  coord_polar(theta = "y") +
+  geom_text(
+    aes(
+      label = paste0(
+        round(Porcentaje, 1),
+        "%"
+      )
+    ),
+    position = position_stack(vjust = 0.5),
+    size = 4,
+    color = "white",
+    fontface = "bold"
+  ) +
+  labs(
+    title = "Distribución de ventas por forma de pago",
+    subtitle = "Porcentaje de participación de cada forma de pago",
+    fill = "Forma de pago"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = azul,
+      size = 15,
+      hjust = 0.5
+    ),
+    plot.subtitle = element_text(
+      color = "gray40",
+      hjust = 0.5
+    ),
+    legend.position = "right"
+  )
+
+```
+
+# 10. ANÁLISIS GEOGRÁFICO
+
+## 10.1 Diez municipios con mayores ventas
+
+```{r}
+
+top_municipios <- head(municipios, 10)
+
+tabla_municipios <- top_municipios
+
+tabla_municipios$Ventas <- dinero(top_municipios$Ventas)
+tabla_municipios$Utilidad <- dinero(top_municipios$Utilidad)
+
+knitr::kable(
+  tabla_municipios,
+  caption = "Municipios con mayores ventas"
+)
+
+```
+
+## 10.2 Gráfica de municipios
+
+```{r}
+
+ggplot(
+  top_municipios,
+  aes(
+    x = reorder(Municipio, Ventas),
+    y = Ventas
+  )
+) +
+  geom_col(fill = verde) +
+  coord_flip() +
+  scale_y_continuous(
+    labels = scales::label_dollar()
+  ) +
+  labs(
+    title = "Diez municipios con mayores ventas",
+    x = "Municipio",
+    y = "Ventas"
+  ) +
+  tema
+
+```
+
+# 11. CONTROL Y VALIDACIÓN DE FOLIOS
+
+## 11.1 Resumen general de folios
+
+```{r}
+
+resumen_folios <- data.frame(
+  Indicador = c(
+    "Total de folios registrados",
+    "Folios diferentes",
+    "Folios duplicados",
+    "Registros sin folio"
+  ),
+
+  Resultado = c(
+    total_folios,
+    total_folios_diferentes,
+    total_folios_duplicados,
+    folios_faltantes
+  )
+)
+
+knitr::kable(
+  resumen_folios,
+  caption = "Resumen general del control de folios"
+)
+
+```
+
+## 11.2 Folios duplicados
+
+```{r}
+
+knitr::kable(
+  tabla_folios_repetidos,
+  caption = "Folios duplicados detectados en la base de datos"
+)
+
+```
+
+## 11.3 Interpretación del control de folios
+
+El control de folios permite identificar el número de operaciones registradas, los folios únicos y aquellos que presentan duplicidad. Esta revisión contribuye a detectar posibles inconsistencias y fortalecer la confiabilidad de la información comercial de Casa Cometa.
+
+# 12. VALIDACIÓN DE LA BASE DE DATOS
+
+## 12.1 Control de calidad de la información
+
+```{r}
+
+validacion <- data.frame(
+  Indicador = c(
+    "Registros analizados",
+    "Sucursales",
+    "Municipios",
+    "Productos",
+    "Categorías",
+    "Valores faltantes",
+    "Ventas negativas",
+    "Operaciones con utilidad negativa"
+  ),
+
+  Resultado = c(
+    nrow(empresa),
+    length(unique(empresa$Sucursal)),
+    length(unique(empresa$Municipio)),
+    length(unique(empresa$Producto)),
+    length(unique(empresa$Categoria)),
+    sum(is.na(empresa)),
+    sum(empresa$Ventas < 0, na.rm = TRUE),
+    sum(empresa$Utilidad < 0, na.rm = TRUE)
+  )
+)
+
+knitr::kable(
+  validacion,
+  caption = "Control de calidad de la información"
+)
+
+```
+
+# 13. ANÁLISIS GENERAL DE VENTAS Y PRODUCTOS
+
+## 13.1 Productos más y menos vendidos
+
+```{r}
+
+tabla_productos_ventas <- data.frame(
+  Indicador = c(
+    "Producto mas vendido",
+    "Unidades del producto mas vendido",
+    "Producto menos vendido",
+    "Unidades del producto menos vendido"
+  ),
+  Resultado = c(
+    as.character(producto_mas_vendido$Producto),
+    producto_mas_vendido$Unidades,
+    as.character(producto_menos_vendido$Producto),
+    producto_menos_vendido$Unidades
+  )
+)
+
+knitr::kable(
+  tabla_productos_ventas,
+  caption = "Identificacion de productos mas y menos vendidos"
+)
+
+```
+
+## 13.2 Venta más alta, más baja y ventas totales
+
+```{r}
+
+tabla_ventas_extremas <- data.frame(
+  Indicador = c(
+    "Venta mas alta",
+    "Venta mas baja",
+    "Ventas totales de la empresa"
+  ),
+  Resultado = c(
+    dinero(venta_maxima),
+    dinero(venta_minima),
+    dinero(ventas_totales)
+  )
+)
+
+knitr::kable(
+  tabla_ventas_extremas,
+  caption = "Comportamiento general de las ventas"
+)
+
+```
+
+# 14. ANÁLISIS DE GANANCIAS POR SUCURSAL
+
+## 14.1 Ganancias generales de la empresa
+
+```{r}
+
+tabla_ganancias <- data.frame(
+  Indicador = c(
+    "Ganancia total de la empresa",
+    "Ganancia mas alta",
+    "Ganancia mas baja"
+  ),
+  Resultado = c(
+    dinero(ganancia_total),
+    dinero(ganancia_maxima),
+    dinero(ganancia_minima)
+  )
+)
+
+knitr::kable(
+  tabla_ganancias,
+  caption = "Indicadores generales de ganancias"
+)
+
+```
+
+## 14.2 Ventas totales por sucursal
+
+```{r}
+
+tabla_ventas_sucursal <- ventas_por_sucursal[
+  order(-ventas_por_sucursal$Ventas),
+]
+
+tabla_ventas_sucursal$Ventas <- dinero(
+  tabla_ventas_sucursal$Ventas
+)
+
+knitr::kable(
+  tabla_ventas_sucursal,
+  caption = "Ventas totales por sucursal ordenadas de mayor a menor"
+)
+
+```
+
+## 14.3 Ganancias totales por sucursal
+
+```{r}
+
+tabla_ganancias_sucursal <- ganancias_por_sucursal[
+  order(-ganancias_por_sucursal$Utilidad),
+]
+
+tabla_ganancias_sucursal$Utilidad <- dinero(
+  tabla_ganancias_sucursal$Utilidad
+)
+
+knitr::kable(
+  tabla_ganancias_sucursal,
+  caption = "Ganancias totales por sucursal ordenadas de mayor a menor"
+)
+
+```
+
+# 15. ANÁLISIS DE CANALES, FORMAS DE PAGO Y CATEGORÍAS
+
+## 15.1 Número de registros por canal
+
+```{r}
+
+tabla_registros_canal <- ventas_por_canal[
+  order(-ventas_por_canal$Registros),
+]
+
+knitr::kable(
+  tabla_registros_canal,
+  caption = "Numero de registros por canal de venta ordenados de mayor a menor"
+)
+
+```
+
+## 15.2 Total vendido por canal
+
+```{r}
+
+tabla_canal_ventas <- total_ventas_canal[
+  order(-total_ventas_canal$Ventas),
+]
+
+tabla_canal_ventas$Ventas <- dinero(
+  tabla_canal_ventas$Ventas
+)
+
+knitr::kable(
+  tabla_canal_ventas,
+  caption = "Importe total vendido por canal ordenado de mayor a menor"
+)
+
+```
+
+## 15.3 Formas de pago más utilizadas
+
+```{r}
+
+tabla_formas_pago <- formas_pago[
+  order(-formas_pago$Frecuencia),
+]
+
+knitr::kable(
+  tabla_formas_pago,
+  caption = "Frecuencia de utilizacion de formas de pago ordenada de mayor a menor"
+)
+
+```
+
+## 15.4 Total vendido por forma de pago
+
+```{r}
+
+tabla_ventas_pago <- ventas_por_pago[
+  order(-ventas_por_pago$Ventas),
+]
+
+tabla_ventas_pago$Ventas <- dinero(
+  tabla_ventas_pago$Ventas
+)
+
+knitr::kable(
+  tabla_ventas_pago,
+  caption = "Ventas totales por forma de pago"
+)
+
+```
+
+## 15.5 Categorías con más registros de venta
+
+```{r}
+
+tabla_categorias_registros <- categorias_registros[
+  order(-categorias_registros$Registros),
+]
+
+knitr::kable(
+  tabla_categorias_registros,
+  caption = "Categorias con mayor numero de registros"
+)
+
+```
+
+# 16. ANÁLISIS DE GASTOS
+
+## 16.1 Indicadores generales de gastos
+
+```{r}
+
+tabla_gastos <- data.frame(
+  Indicador = c(
+    "Gastos totales",
+    "Gasto mas alto",
+    "Gasto mas bajo"
+  ),
+  Resultado = c(
+    dinero(gastos_totales),
+    dinero(gasto_maximo),
+    dinero(gasto_minimo)
+  )
+)
+
+knitr::kable(
+  tabla_gastos,
+  caption = "Indicadores generales de gastos"
+)
+
+```
+
+## 16.2 Gastos por sucursal
+
+```{r}
+
+tabla_gastos_sucursal <- gastos_por_sucursal
+
+tabla_gastos_sucursal$Gastos <- dinero(
+  tabla_gastos_sucursal$Gastos
+)
+
+knitr::kable(
+  tabla_gastos_sucursal,
+  caption = "Distribucion de gastos por sucursal"
+)
+
+```
+
+## 16.3 Productos con mayores gastos
+
+```{r}
+
+tabla_gastos_productos <- gastos_productos
+
+tabla_gastos_productos$Gastos <- dinero(
+  tabla_gastos_productos$Gastos
+)
+
+knitr::kable(
+  tabla_gastos_productos,
+  caption = "Productos ordenados por mayores gastos"
+)
+
+```
+
+# 17. HALLAZGOS PRINCIPALES
+
+Con base en los resultados obtenidos se identifican los siguientes aspectos:
+
+1. **Ventas totales:** la empresa registró `r dinero(ventas_totales)`.
+
+2. **Utilidad total:** se obtuvo una utilidad de `r dinero(utilidad_total)`.
+
+3. **Sucursal líder:** `r sucursal_mayor$Sucursal`, con ventas de `r dinero(sucursal_mayor$Ventas)`.
+
+4. **Sucursal con menores ventas:** `r sucursal_menor$Sucursal`, con `r dinero(sucursal_menor$Ventas)`.
+
+5. **Producto más vendido:** `r producto_mayor$Producto`.
+
+6. **Categoría destacada:** `r categoria_mayor$Categoria`.
+
+7. **Canal principal:** `r canal_mayor$Canal`.
+
+8. **Municipio destacado:** `r municipio_mayor$Municipio`.
+
+# 18. CONCLUSIONES
+
+El análisis de la información comercial y financiera de Casa Cometa permitió conocer el comportamiento de las ventas durante el ejercicio 2025.
+
+Se identificaron diferencias en el desempeño de las sucursales, así como los productos, categorías y canales que generan mayores ingresos.
+
+Los indicadores financieros permiten evaluar la relación entre ventas, costos, gastos y utilidad, proporcionando una visión general de la situación comercial de la empresa.
+
+En consecuencia, el análisis constituye una herramienta de apoyo para mejorar la planeación financiera y fortalecer las decisiones empresariales.
+
+# 19. RECOMENDACIONES
+
+1. Fortalecer las estrategias de venta en las sucursales con menores ingresos.
+2. Mantener suficiente inventario de los productos con mayor demanda.
+3. Evaluar las categorías con menores resultados comerciales.
+4. Optimizar los costos y gastos operativos.
+5. Impulsar los canales comerciales con mayor participación.
+6. Realizar evaluaciones periódicas de las ventas y utilidades.
+7. Aprovechar la información geográfica para identificar oportunidades de expansión.
+8. Mantener un control periódico de los folios para detectar posibles duplicidades.
